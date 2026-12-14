@@ -15,15 +15,72 @@ The [Model Context Protocol](https://modelcontextprotocol.io) is an open standar
 - List all repos in your workspace
 - Show open (or merged/declined) pull requests
 - Fetch PR details, diffs, and commit history
-- Post review comments on PRs
+- Post, reply to, edit, delete, publish and resolve review comments
+- Approve, request changes on, create, merge or decline PRs
+- Check changed files, CI status and PR activity
+- Read files and browse branches, tags, commits and pipelines
 - Manage tasks on PRs (list, create, resolve, delete)
 
 ---
 
 ## Features
 
+### Pull requests
+
 | Tool | Description |
 |---|---|
+| `list_pull_requests` | List PRs; filter by state, author, reviewer, source/destination branch, or a raw Bitbucket `query` |
+| `get_pull_request_details` | Full PR info: reviewers, participants, merge commit |
+| `get_pull_request_diff` | Raw unified diff (large diffs safely truncated) |
+| `get_pull_request_diffstat` | Changed files with status and added/removed line counts (cheap alternative to the full diff) |
+| `list_pull_request_commits` | All commits in a PR |
+| `get_pull_request_statuses` | CI/build statuses for a PR (is it safe to merge?) |
+| `get_pull_request_activity` | Activity log: updates, approvals, comments |
+| `create_pull_request` | Create a PR (title, source/destination branch, description, reviewers) |
+| `update_pull_request` | Update a PR's title, description and/or reviewers |
+| `merge_pull_request` | Merge a PR (merge commit / squash / fast-forward). Requires `confirm: true` |
+| `decline_pull_request` | Decline a PR with an optional reason. Requires `confirm: true` |
+
+### Review
+
+| Tool | Description |
+|---|---|
+| `approve_pull_request` / `unapprove_pull_request` | Approve a PR, or remove your approval |
+| `request_changes_pull_request` / `remove_request_changes_pull_request` | Request changes, or withdraw the request |
+| `list_pull_request_comments` | List all comments (general and inline), including `parent_id` for replies and `pending` for drafts |
+| `create_pull_request_comment` | Post a general comment, or reply in-thread (including to inline comments) with `parent_id` |
+| `create_inline_pull_request_comment` | Post an inline comment pinned to a file and line |
+| `update_pull_request_comment` | Edit one of your comments |
+| `delete_pull_request_comment` | Delete one of your comments |
+| `publish_pending_comments` | Publish your draft comments (all, or specific `comment_ids`) |
+| `resolve_comment_thread` / `reopen_comment_thread` | Resolve or reopen an inline comment thread |
+
+> Comments are created as **pending (draft)**. Use `publish_pending_comments` to submit them so others can see them.
+
+### Tasks
+
+| Tool | Description |
+|---|---|
+| `list_pull_request_tasks` | List all tasks on a PR |
+| `create_pull_request_task` | Create a task on a PR (optionally attach to a comment) |
+| `update_pull_request_task` | Update task content or mark it RESOLVED / UNRESOLVED |
+| `delete_pull_request_task` | Delete a task from a PR |
+
+### Repository
+
+| Tool | Description |
+|---|---|
+| `list_repositories` | List all repos in a workspace (paginated) |
+| `get_file_content` | Read a file at a branch, tag or commit (large files truncated) |
+| `list_branches` / `list_tags` | List branches or tags, optionally filtered by name |
+| `get_commit` | Get a single commit by hash |
+| `get_default_reviewers` | List default reviewers and their UUIDs |
+| `list_pipelines` / `get_pipeline` | View recent Pipelines runs and one run's state/result |
+| `trigger_pipeline` | Start a pipeline on a branch (optionally a custom pipeline). Requires `confirm: true` |
+
+> **Safety:** `merge_pull_request`, `decline_pull_request` and `trigger_pipeline` require an explicit `confirm: true` argument, so the model can't call them by accident.
+
+---|---|
 | `list_repositories` | List all repos in a workspace (paginated) |
 | `list_pull_requests` | List PRs with optional state filter |
 | `get_pull_request_details` | Full PR info: reviewers, participants, merge commit |
@@ -34,6 +91,7 @@ The [Model Context Protocol](https://modelcontextprotocol.io) is an open standar
 | `create_inline_pull_request_comment` | Post an inline review comment pinned to a file and line (posted as pending/draft) |
 | `list_pull_request_tasks` | List all tasks on a PR |
 | `create_pull_request_task` | Create a task on a PR (optionally attach to a comment) |
+| `update_pull_request` | Update a PR's title and/or description |
 | `update_pull_request_task` | Update task content or mark it RESOLVED / UNRESOLVED |
 | `delete_pull_request_task` | Delete a task from a PR |
 
@@ -87,7 +145,8 @@ LOG_LEVEL=info
 4. Give it a label (e.g. `mcp-server`)
 5. Select the following permissions:
    - **Repositories**: `Read`
-   - **Pull requests**: `Read`, `Write` (Write needed for posting comments)
+   - **Pull requests**: `Read`, `Write` (Write needed for comments, approvals, creating/updating/merging PRs)
+   - **Pipelines**: `Read`, `Write` (only needed for the pipeline tools; Write only for `trigger_pipeline`)
 6. Click **Create** and copy the generated password into `.env`
 
 > **Security:** App passwords are scoped and can be revoked at any time. Never use your actual Bitbucket password.
@@ -148,6 +207,16 @@ After saving, **restart Claude Desktop**. You should see the Bitbucket tools ava
 "Create a task on PR #42: 'Add unit tests for the new endpoint'"
 "Mark task 7 on PR #42 as resolved"
 "Delete task 7 from PR #42"
+"Reply to comment 101 on PR #42: 'Fixed in the latest commit'"
+"Show which files changed in PR #42 and how many lines"
+"Approve PR #42" / "Request changes on PR #42"
+"Publish my draft comments on PR #42"
+"Is CI passing on PR #42?"
+"Create a PR from 'feature/login' into 'main' titled 'Add login'"
+"Update the title and description of PR #42"
+"Show me the contents of src/server.ts on branch 'feature/login'"
+"List open PRs by Ada Lovelace targeting 'main'"
+"Merge PR #42 with squash"
 ```
 
 ---
@@ -157,6 +226,9 @@ After saving, **restart Claude Desktop**. You should see the Bitbucket tools ava
 ```bash
 # Lint
 npm run lint
+
+# Tests
+npm test
 
 # Format
 npm run format
@@ -180,6 +252,12 @@ npm run dev
 
 **Tools not appearing in Claude Desktop**
 → Check that the path in `claude_desktop_config.json` is correct and the build has run (`npm run build`). Restart Claude Desktop after config changes.
+
+**Replies or inline comments don't show up for others**
+→ Comments are created as drafts. Run `publish_pending_comments` to submit them.
+
+**Inline comment fails with a 400 error**
+→ The `file_path` and `line_number` must exist in the PR diff. Use `get_pull_request_diffstat` / `get_pull_request_diff` to confirm the path and a changed line.
 
 **Large diffs are truncated**
 → By design. Diffs over 500,000 characters are truncated with a notice appended. This prevents overwhelming the LLM context window.
@@ -209,6 +287,10 @@ bitbucket-mcp/
 │   │   ├── bitbucket.client.ts  # Axios client with auth & interceptors
 │   │   └── bitbucket.service.ts # Bitbucket API methods
 │   ├── tools/
+│   │   ├── define-tool.ts       # Shared registration helper (logging + error handling)
+│   │   ├── review-tools.ts      # Approve, request changes, comment edit/delete/publish/resolve
+│   │   ├── pr-lifecycle-tools.ts # Create/merge/decline PR, diffstat, statuses, activity
+│   │   ├── repo-tools.ts        # File content, branches, tags, commits, reviewers, pipelines
 │   │   ├── list-repositories.ts
 │   │   ├── list-pull-requests.ts
 │   │   ├── get-pull-request-details.ts
@@ -220,12 +302,13 @@ bitbucket-mcp/
 │   │   ├── list-pr-tasks.ts
 │   │   ├── create-pr-task.ts
 │   │   ├── update-pr-task.ts
+│   │   ├── update-pull-request.ts
 │   │   └── delete-pr-task.ts
 │   └── utils/
 │       ├── logger.ts          # Pino logger (stderr only)
 │       ├── errors.ts          # Error normalization
 │       └── pagination.ts      # Auto-pagination utility
-├── tests/
+├── tests/                     # node:test suites (service + MCP tool tests)
 ├── .env.example
 ├── .gitignore
 ├── .eslintrc.json

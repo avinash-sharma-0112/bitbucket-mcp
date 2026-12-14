@@ -19,6 +19,15 @@ const inputSchema = {
       `The comment body (markdown supported, max ${MAX_COMMENT_LENGTH} characters). ` +
         `Write this in the style specified by the tone parameter.`
     ),
+  parent_id: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Optional ID of an existing comment to reply to (from list_pull_request_comments). ' +
+        'Use this to reply in-thread, including to inline comments; the reply stays attached to the same file/line.'
+    ),
   tone: z
     .enum(TONES)
     .optional()
@@ -33,19 +42,25 @@ export function registerCreatePrComment(server: McpServer, service: BitbucketSer
     'create_pull_request_comment',
     {
       description:
-        'Post a general comment on a pull request. Markdown is supported. Content is limited to 10,000 characters. ' +
+        'Post a general comment on a pull request, or reply to an existing comment (including inline comments) by passing parent_id. ' +
+        'Markdown is supported. Content is limited to 10,000 characters. ' +
         'When a tone is provided, write the content in that style: ' +
         toneInstruction(),
       inputSchema,
     },
-    async ({ workspace, repo_slug, pr_id, content, tone }) => {
-      logger.info({ workspace, repo_slug, pr_id, tone }, 'Executing create_pull_request_comment');
+    async ({ workspace, repo_slug, pr_id, content, parent_id, tone }) => {
+      logger.info(
+        { workspace, repo_slug, pr_id, parent_id, tone },
+        'Executing create_pull_request_comment'
+      );
       try {
         const comment = await service.createPullRequestComment(
           workspace,
           repo_slug,
           pr_id,
-          content
+          content,
+          undefined,
+          parent_id
         );
         logger.info(
           { workspace, repo_slug, pr_id, commentId: comment.id },

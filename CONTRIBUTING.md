@@ -52,6 +52,12 @@ npm run build
 5. In the handler: wrap the service call in try/catch, use `normalizeError` + `formatError`, and return `{ content: [{ type: 'text', text: ... }], isError: true }` on failure
 6. Import and call your registration function in `src/server.ts`
 7. Add the new API method to `BitbucketService` if needed
+8. Add a test in `tests/` (see `tests/new-features.test.ts` for service and MCP-client examples)
+
+For small tools, prefer the `defineTool` helper in `src/tools/define-tool.ts`: it handles logging and
+`isError` responses for you, so a tool is just a schema plus a handler. Group related tools in one file
+(e.g. `review-tools.ts`). Irreversible or outward-facing actions (merge, decline, trigger pipeline) must
+require a `confirm: z.literal(true)` argument.
 
 ### Logging
 

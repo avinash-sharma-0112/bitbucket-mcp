@@ -7,6 +7,7 @@ import { BitbucketService } from './services/bitbucket.service.js';
 import { registerListRepositories } from './tools/list-repositories.js';
 import { registerListPullRequests } from './tools/list-pull-requests.js';
 import { registerGetPullRequestDetails } from './tools/get-pull-request-details.js';
+import { registerUpdatePullRequest } from './tools/update-pull-request.js';
 import { registerGetPullRequestDiff } from './tools/get-pull-request-diff.js';
 import { registerListPrCommits } from './tools/list-pr-commits.js';
 import { registerCreatePrComment } from './tools/create-pr-comment.js';
@@ -16,6 +17,10 @@ import { registerListPrTasks } from './tools/list-pr-tasks.js';
 import { registerCreatePrTask } from './tools/create-pr-task.js';
 import { registerUpdatePrTask } from './tools/update-pr-task.js';
 import { registerDeletePrTask } from './tools/delete-pr-task.js';
+
+import { registerReviewTools } from './tools/review-tools.js';
+import { registerPrLifecycleTools } from './tools/pr-lifecycle-tools.js';
+import { registerRepoTools } from './tools/repo-tools.js';
 
 import { logger } from './utils/logger.js';
 
@@ -33,6 +38,7 @@ async function main(): Promise<void> {
   registerListRepositories(server, service);
   registerListPullRequests(server, service);
   registerGetPullRequestDetails(server, service);
+  registerUpdatePullRequest(server, service);
   registerGetPullRequestDiff(server, service);
   registerListPrCommits(server, service);
   registerCreatePrComment(server, service);
@@ -42,6 +48,9 @@ async function main(): Promise<void> {
   registerCreatePrTask(server, service);
   registerUpdatePrTask(server, service);
   registerDeletePrTask(server, service);
+  registerReviewTools(server, service);
+  registerPrLifecycleTools(server, service);
+  registerRepoTools(server, service);
 
   // Connect using stdio transport (Claude Desktop / MCP clients communicate over stdin/stdout)
   const transport = new StdioServerTransport();
